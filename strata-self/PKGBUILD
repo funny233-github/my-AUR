@@ -243,12 +243,17 @@ print(f"engine component verified: {component.root.name} ({len(component.files)}
   cat > "${pkgdir}/usr/bin/strata" <<'EOF'
 #!/bin/sh
 # Strata (packaged): code in /usr/lib/strata, per-user state under $XDG_DATA_HOME.
+#
+# The Python of this install: the dependencies are the python-* packages of the
+# system python, so pin it -- upstream's launcher would otherwise take the first
+# python3 on PATH (pyenv, conda, ...), which has none of them.
+: "${STRATA_PYTHON:=/usr/bin/python3}"
 : "${STRATA_COMPONENTS_DIR:=/usr/lib/strata/components}"
 : "${STRATA_INSTALL_DIR:=${XDG_DATA_HOME:-$HOME/.local/share}/strata/install}"
 # packaged install: setup.py installs no Python package, no engine and compiles
 # nothing -- it only downloads and prepares the model you chose
 : "${STRATA_CONTROL_INSTALL:=1}"
-export STRATA_COMPONENTS_DIR STRATA_INSTALL_DIR STRATA_CONTROL_INSTALL
+export STRATA_PYTHON STRATA_COMPONENTS_DIR STRATA_INSTALL_DIR STRATA_CONTROL_INSTALL
 exec /usr/lib/strata/bin/strata "$@"
 EOF
   chmod 755 "${pkgdir}/usr/bin/strata"
