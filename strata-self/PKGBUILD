@@ -106,6 +106,25 @@ build() {
     -DSTRATA_BUILD_HY4_FLASH=ON
   cmake --build build-engine --target strata -j "$(nproc)"
 
+  # Qwen4-35B-A3B (and the other qwen4exp builds) need an engine whose kernels
+  # are compiled for the q4_lite model shape. It is a second, separate engine
+  # package (the shape is compiled into the kernels, not a run-time switch),
+  # so this is a second compile of the whole engine. STRATA_Q4LITE=0 skips it.
+  if [[ "${STRATA_Q4LITE:-1}" != 0 ]]; then
+    msg "Building the Qwen4 (q4_lite shape) engine"
+    cmake -G Ninja -S engine -B build-engine-q4lite \
+      -DCMAKE_BUILD_TYPE=Release \
+      "${_cuda_args[@]}" \
+      -DSTRATA_ENABLE_CUDA=ON \
+      -DSTRATA_BUILD_TESTS=OFF \
+      -DSTRATA_NATIVE_EXPERTS=ON \
+      -DSTRATA_PORTABLE=ON \
+      -DSTRATA_Q6K_EXPERTS=ON \
+      -DSTRATA_BUILD_HY4_FLASH=ON \
+      -DSTRATA_GEOMETRY=q4_lite
+    cmake --build build-engine-q4lite --target strata -j "$(nproc)"
+  fi
+
   msg "Building the picture reader (strata-vision)"
   cmake -G Ninja -S terminal/tools/vision -B build-vision \
     -DCMAKE_BUILD_TYPE=Release \
@@ -193,28 +212,49 @@ package() {
     _arch_args+=(--arch "sm_${_n}" --arch "compute_${_n}")
   done
 
-  printf '{"version": "%s", "source": "strata-self PKGBUILD", "backend": "cuda", "archs": "%s", "cuda": "%s", "portable": true, "vision_archs": "%s"}\n' \
-    "${_engine_ver}" "${_archs_str}" "${_cuda_ver}" "${_archs_str}" > "${_stage}/BUILD.json"
+  local _build_id
+  _build_id="strata-self-${pkgver}-$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)-${_variant}-${_cuda_ver}"
 
   # The CUDA libraries are the CUDA package's (cuda is a dependency), not bundled
   # ones: they are named here as "provided by the system" so the packager's
   # "everything imported is bundled or system" check passes.
-  python3 tools/packaging/package_engine.py \
-    --src "${_stage}" \
-    --backend cuda \
-    --version "${_engine_ver}" \
-    --out "${_dist}/components/engine" \
-    --platform linux-x86_64 \
-    --variant "${_variant}" \
-    --min-driver "nvidia=${_min_driver}" \
-    --build-id "strata-self-${pkgver}-$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)-${_variant}-${_cuda_ver}" \
-    "${_arch_args[@]}" \
-    --allow-lib "libcudart.so.${_cuda_major}" \
-    --allow-lib "libcublas.so.${_cuda_major}" \
-    --allow-lib "libcublasLt.so.${_cuda_major}" \
-    --allow-lib 'libgomp.so.1' \
-    --allow-lib 'libatomic.so.1' \
+  local _pkg_args=(
+    --backend cuda
+    --version "${_engine_ver}"
+    --platform linux-x86_64
+    --variant "${_variant}"
+    --min-driver "nvidia=${_min_driver}"
+    --build-id "${_build_id}"
+    "${_arch_args[@]}"
+    --allow-lib "libcudart.so.${_cuda_major}"
+    --allow-lib "libcublas.so.${_cuda_major}"
+    --allow-lib "libcublasLt.so.${_cuda_major}"
+    --allow-lib 'libgomp.so.1'
+    --allow-lib 'libatomic.so.1'
     --allow-lib 'libnuma.so.1'
+  )
+
+  printf '{"version": "%s", "source": "strata-self PKGBUILD", "backend": "cuda", "archs": "%s", "cuda": "%s", "portable": true, "vision_archs": "%s"}\n' \
+    "${_engine_ver}" "${_archs_str}" "${_cuda_ver}" "${_archs_str}" > "${_stage}/BUILD.json"
+
+  python3 tools/packaging/package_engine.py --src "${_stage}" --out "${_dist}/components/engine" \
+    "${_pkg_args[@]}"
+
+  # ---- 2b. the Qwen4 (q4_lite shape) engine -------------------------------
+  # Qwen4-35B-A3B and the other qwen4exp builds run on an engine whose kernels
+  # are compiled for the q4_lite shape: its own component ("strata-q4-lite"),
+  # installed beside the normal one, never in place of it. Skipped with
+  # STRATA_Q4LITE=0 (it is a second full engine compile).
+  if [[ -f build-engine-q4lite/strata ]]; then
+    install -m755 build-engine-q4lite/strata "${_stage}/strata"
+    printf '{"version": "%s", "source": "strata-self PKGBUILD", "backend": "cuda", "geometry": "q4_lite", "archs": "%s", "cuda": "%s", "portable": true, "vision_archs": "%s"}\n' \
+      "${_engine_ver}" "${_archs_str}" "${_cuda_ver}" "${_archs_str}" > "${_stage}/BUILD.json"
+    rm -f "${_stage}/libstrata_kq.so"
+    [[ -f build-engine-q4lite/libstrata_kq.so ]] &&
+      install -m755 build-engine-q4lite/libstrata_kq.so "${_stage}/"
+    python3 tools/packaging/package_engine.py --src "${_stage}" --shape q4_lite \
+      --out "${_dist}/components/shapes/q4_lite/engine" "${_pkg_args[@]}"
+  fi
 
   rm -rf "${_stage}"
 
@@ -223,7 +263,8 @@ package() {
   # know --allow-lib, so it refuses the CUDA libraries that the `cuda` package
   # provides on purpose.
   local _pkg
-  for _pkg in "${_dist}"/components/engine/*/; do
+  for _pkg in "${_dist}"/components/engine/*/ "${_dist}"/components/shapes/*/engine/*/; do
+    [[ -d "${_pkg}" ]] || continue
     PYTHONPATH="${srcdir}/${_repo}/terminal" python3 -c '
 import sys
 from pathlib import Path

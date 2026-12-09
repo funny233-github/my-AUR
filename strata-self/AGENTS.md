@@ -63,7 +63,9 @@ changed:
   (`PAYLOAD`, `INSTALLER_TOOLS`, `INSTALLER_SCRIPTS`, `INSTALLER_THIRD_PARTY`).
   `PKGBUILD` copies whole directories, so only a *new top-level folder* matters.
 - `tools/packaging/build_cuda_linux.sh` — the release engine's CMake flags
-  (compare with `build()`).
+  (compare with `build()`), including the `SHAPE=q4_lite` run for the Qwen4
+  engine (`-DSTRATA_GEOMETRY=q4_lite`, a separate component in
+  `<components>/shapes/q4_lite/engine/`).
 - `terminal/requirements.txt` + the imports under `terminal/serve`,
   `terminal/strata_control`, `terminal/strata_cli` — the Python `depends`.
   A new third-party import means a new `python-*` package; the pinned versions
@@ -98,6 +100,7 @@ makepkg -si          # GPU build; a CUDA architecture of 86 by default
 | `strata: no usable Python found` | `/usr/bin/strata` pins `STRATA_PYTHON=/usr/bin/python3`; if it is overridden, the launcher takes the first `python3` on `PATH`. |
 | `The screens need a Python package this install does not have yet (rich)` (then plain-text questions) | the CLI is running on another Python (observed: mise's `~/.local/share/mise/installs/python/latest/bin/python3`), not on the one that has `python-rich`/`python-textual`. Check `strata --version` — the interpreter path is printed there. `/usr/bin/strata` pins `STRATA_PYTHON`, so this only happens with an overwritten environment; a user can run `STRATA_PYTHON=/usr/bin/python3 strata launch`. |
 | at start: "No engine for this PC was found" | `STRATA_COMPONENTS_DIR` is set by `/usr/bin/strata`. Check with `strata components engines`; the manifest's `archs` must cover the card (`sm_86` for a 3080). |
+| a Qwen4 model's plan says "The engine for your graphics card is downloaded first" | Qwen4-35B-A3B and the other `qwen4exp` builds run on the `q4_lite` shape engine (`strata-q4-lite`, in `<components>/shapes/q4_lite/engine/`), not on the normal engine. `build()` compiles it too; if the package was made with `STRATA_Q4LITE=0`, the components folder under `/usr` cannot receive the download — run with `STRATA_COMPONENTS_DIR=$HOME/.local/share/strata/components` or rebuild without the opt-out. |
 | at start: engine integrity failure | the manifest hashes files under `/usr/lib/strata/components/engine/…`; a partially written install (or a modified file) is refused. Reinstall the package. |
 
 ## Do not
