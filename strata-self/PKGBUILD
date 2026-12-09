@@ -1,0 +1,259 @@
+# Maintainer: Your Name <your@email.com>
+#
+# Strata: local AI (chat / coding / images) on your own computer.
+# Built here from source: the CUDA engine (C++) and the Terminal (Python CLI).
+# Models are NOT part of this package; `strata launch` downloads the one you pick.
+#
+#   makepkg -si
+#
+# The engine is compiled for one CUDA architecture by default (86 = RTX 30,
+# i.e. a 3080). Build one binary for several cards with, for example:
+#   STRATA_CUDA_ARCHS="75;86;89;120" makepkg -si
+
+_name=strata        # install paths: /usr/lib/strata, /usr/bin/strata
+_repo=Strata        # the folder makepkg clones the source into ($srcdir/Strata)
+pkgname=${_name}-self
+pkgver=0.2.29
+pkgrel=1
+pkgdesc="Local AI chat, coding and images on your own computer (CUDA engine and terminal, built from source)"
+arch=('x86_64')
+url="https://github.com/Niko1221/Strata"
+license=('MIT')
+depends=(
+  # engine: CUDA 13 runtime libraries (libcudart/libcublas/libcublasLt) + nvidia-smi
+  'cuda'
+  'nvidia-utils'
+  # terminal (Python) -- the packages `serve`, `launch` and the preparation tools import
+  'python'
+  'python-certifi'
+  'python-charset-normalizer'
+  'python-idna'
+  'python-jinja'
+  'python-jsonschema'
+  'python-markupsafe'
+  'python-numpy'
+  'python-pillow'
+  'python-psutil'
+  'python-regex'
+  'python-requests'
+  'python-rich'
+  'python-textual'
+  'python-tqdm'
+  'python-truststore'
+  'python-urllib3'
+  'python-yaml'
+  'python-zstandard'
+  # if the engine's CPU rows link libgomp / libatomic (gcc-libs) or libnuma (numactl)
+  'gcc-libs'
+  'numactl'
+)
+makedepends=('git' 'cmake' 'ninja' 'python')
+provides=("${_name}")
+conflicts=("${_name}")
+# !strip and !debug are required: makepkg strips binaries *after* package(), which
+# would invalidate the SHA-256 manifest of the engine component (Control then
+# refuses to start it).
+options=('!strip' '!debug' '!lto')
+
+# CUDA architectures to compile for. 86 = RTX 30 series (3080). Only these
+# architectures (plus their PTX) are in the binary: a card of another generation
+# needs its architecture in this list, or a PTX entry that matches it.
+_cuda_archs="${STRATA_CUDA_ARCHS:-86}"
+
+source=("git+${url}.git#tag=v${pkgver}")
+sha256sums=('SKIP')
+
+build() {
+  cd "${_repo}"
+
+  local _cuda=/opt/cuda
+  if [[ ! -x "${_cuda}/bin/nvcc" ]]; then
+    error "the CUDA toolkit is not at ${_cuda} (install the 'cuda' package)"
+  fi
+
+  # "86" -> "86-real;86-virtual": machine code for the card, plus PTX that a
+  # newer card can compile at load time.
+  local _n _arch_parts=()
+  for _n in $(printf '%s' "${_cuda_archs}" | tr ';,' '  '); do
+    _arch_parts+=("${_n}-real" "${_n}-virtual")
+  done
+  local _cmake_archs
+  _cmake_archs=$(IFS=';'; printf '%s' "${_arch_parts[*]}")
+
+  # No RUNPATH of the build machine (the engine package must not carry one):
+  # /opt/cuda/lib64 is found through /etc/ld.so.conf.d/cuda.conf, which Arch's
+  # cuda package ships.
+  local _cuda_args=(
+    -DCMAKE_CUDA_COMPILER="${_cuda}/bin/nvcc"
+    -DCUDAToolkit_ROOT="${_cuda}"
+    -DCMAKE_CUDA_ARCHITECTURES="${_cmake_archs}"
+    -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON
+    -DCMAKE_INSTALL_RPATH=
+    # Arch rolls out gcc releases faster than NVIDIA supports them as nvcc's
+    # host compiler; the check only refuses on a version number.
+    -DCMAKE_CUDA_FLAGS=-allow-unsupported-compiler
+  )
+
+  msg "Building the CUDA engine for ${_cuda_archs} (this takes a while)"
+  cmake -G Ninja -S engine -B build-engine \
+    -DCMAKE_BUILD_TYPE=Release \
+    "${_cuda_args[@]}" \
+    -DSTRATA_ENABLE_CUDA=ON \
+    -DSTRATA_BUILD_TESTS=OFF \
+    -DSTRATA_NATIVE_EXPERTS=ON \
+    -DSTRATA_PORTABLE=ON \
+    -DSTRATA_Q6K_EXPERTS=ON \
+    -DSTRATA_BUILD_HY4_FLASH=ON
+  cmake --build build-engine --target strata -j "$(nproc)"
+
+  msg "Building the picture reader (strata-vision)"
+  cmake -G Ninja -S terminal/tools/vision -B build-vision \
+    -DCMAKE_BUILD_TYPE=Release \
+    "${_cuda_args[@]}" \
+    -DSTRATA_VISION_CUDA=ON \
+    -DSTRATA_PORTABLE=ON
+  cmake --build build-vision --target strata-vision -j "$(nproc)"
+}
+
+package() {
+  cd "${_repo}"
+
+  local _dist="${pkgdir}/usr/lib/${_name}"
+  local _engine_ver _cuda_ver _cuda_major _variant _min_driver
+
+  # ---- versions -----------------------------------------------------------
+  # engine/CMakeLists.txt: `project(strata VERSION <x.y.z> LANGUAGES CXX)` -- read here so a
+  # package bump never has to copy the engine version by hand
+  _engine_ver=$(sed -n 's/^[[:space:]]*project([^)]*VERSION[[:space:]]*\([0-9][0-9.]*\).*/\1/p' \
+    engine/CMakeLists.txt | head -1)
+  if [[ -z "${_engine_ver}" ]]; then
+    error "could not read the engine version from engine/CMakeLists.txt"
+  fi
+
+  _cuda_ver=$(/opt/cuda/bin/nvcc --version \
+    | sed -n 's/.*release \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p' | head -1)
+  case "${_cuda_ver}" in
+    13.*) _variant=cuda13; _min_driver=580.65 ;;
+    *)
+      error "the engine is packaged for CUDA 13; this toolkit is ${_cuda_ver:-unknown}"
+      ;;
+  esac
+  _cuda_major=${_cuda_ver%%.*}
+
+  # ---- 1. the terminal (Python CLI + the tools `strata launch` needs) -----
+  # Same layout as the upstream terminal archive: the program at <root>/bin/strata,
+  # the code, tools/, data/, third_party/ and docs/ beside it.
+  install -d "${_dist}/bin" "${_dist}/third_party" "${_dist}/metal/tools" "${_dist}/docs"
+  cp -a terminal/strata.py terminal/setup.py \
+        terminal/strata_control terminal/strata_cli terminal/serve \
+        terminal/tools terminal/ref terminal/data terminal/bench \
+        terminal/integrations terminal/requirements.txt \
+        terminal/requirements-monitor.txt \
+        "${_dist}/"
+  install -m755 terminal/bin/strata "${_dist}/bin/strata"
+
+  # gguf-py and llama.cpp's HF converter, vendored at the llama.cpp pin: the
+  # model preparation tools import it (no 170 MB download for it at install time)
+  cp -a engine/third_party/strata-gguf-py "${_dist}/third_party/"
+  # the Mac installer's tools; setup.py imports them by name only on a Mac
+  if [[ -d engine/metal/tools ]]; then
+    cp -a engine/metal/tools/*.py "${_dist}/metal/tools/"
+  fi
+  # the docs the CLI points at (the media files of docs/ are not installed)
+  install -m644 docs/*.md "${_dist}/docs/"
+
+  printf '%s\n' "${pkgver}" > "${_dist}/VERSION"
+  git rev-parse HEAD > "${_dist}/COMMIT" 2>/dev/null || rm -f "${_dist}/COMMIT"
+
+  # nothing compiled at build time belongs in the package
+  find "${_dist}" -type d -name __pycache__ -prune -exec rm -rf {} +
+  find "${_dist}" -type f -name '*.pyc' -delete
+
+  # ---- 2. the CUDA engine as an engine component --------------------------
+  # Control finds an engine in <components>/engine/<version>-<platform>-<backend>,
+  # checks every file's SHA-256 and starts it. package_engine.py writes that
+  # package (no GPU needed: it only hashes what it copies).
+  local _stage _n _vision_bin
+  _stage=$(mktemp -d)
+  install -m755 build-engine/strata "${_stage}/strata"
+  if [[ -f build-engine/libstrata_kq.so ]]; then
+    install -m755 build-engine/libstrata_kq.so "${_stage}/"
+  fi
+  _vision_bin=build-vision/bin/strata-vision
+  [[ -f "${_vision_bin}" ]] || _vision_bin=$(find build-vision -type f -name strata-vision -print -quit)
+  if [[ -n "${_vision_bin}" && -f "${_vision_bin}" ]]; then
+    install -m755 "${_vision_bin}" "${_stage}/strata-vision"
+  else
+    warning "strata-vision was not built: this engine answers text only"
+  fi
+
+  local _archs_str _arch_args=()
+  _archs_str=$(printf '%s' "${_cuda_archs}" | tr ',' ';' | tr ' ' ';')
+  for _n in $(printf '%s' "${_cuda_archs}" | tr ';,' '  '); do
+    _arch_args+=(--arch "sm_${_n}" --arch "compute_${_n}")
+  done
+
+  printf '{"version": "%s", "source": "strata-self PKGBUILD", "backend": "cuda", "archs": "%s", "cuda": "%s", "portable": true, "vision_archs": "%s"}\n' \
+    "${_engine_ver}" "${_archs_str}" "${_cuda_ver}" "${_archs_str}" > "${_stage}/BUILD.json"
+
+  # The CUDA libraries are the CUDA package's (cuda is a dependency), not bundled
+  # ones: they are named here as "provided by the system" so the packager's
+  # "everything imported is bundled or system" check passes.
+  python3 tools/packaging/package_engine.py \
+    --src "${_stage}" \
+    --backend cuda \
+    --version "${_engine_ver}" \
+    --out "${_dist}/components/engine" \
+    --platform linux-x86_64 \
+    --variant "${_variant}" \
+    --min-driver "nvidia=${_min_driver}" \
+    --build-id "strata-self-${pkgver}-$(git rev-parse --short=12 HEAD 2>/dev/null || echo unknown)-${_variant}-${_cuda_ver}" \
+    "${_arch_args[@]}" \
+    --allow-lib "libcudart.so.${_cuda_major}" \
+    --allow-lib "libcublas.so.${_cuda_major}" \
+    --allow-lib "libcublasLt.so.${_cuda_major}" \
+    --allow-lib 'libgomp.so.1' \
+    --allow-lib 'libatomic.so.1' \
+    --allow-lib 'libnuma.so.1'
+
+  rm -rf "${_stage}"
+
+  # Hash check of what was written (the same check Control makes at a start).
+  # `package_engine.py --verify` is NOT used here: its dependency audit does not
+  # know --allow-lib, so it refuses the CUDA libraries that the `cuda` package
+  # provides on purpose.
+  local _pkg
+  for _pkg in "${_dist}"/components/engine/*/; do
+    PYTHONPATH="${srcdir}/${_repo}/terminal" python3 -c '
+import sys
+from pathlib import Path
+from strata_control import engine_component as ec
+component = ec.read_manifest_any(Path(sys.argv[1]))
+ec.verify(component, full=True)
+print(f"engine component verified: {component.root.name} ({len(component.files)} files)")
+' "${_pkg}" || error "the engine component did not verify: ${_pkg}"
+  done
+
+  # ---- 3. the launcher ----------------------------------------------------
+  # A packaged install keeps its code under /usr/lib/strata (read only), so:
+  #  * the components folder is the system one (engine updates come from pacman),
+  #  * run configs, logs and downloads go to the user's own folder (the same
+  #    one the desktop app uses).
+  install -d "${pkgdir}/usr/bin"
+  cat > "${pkgdir}/usr/bin/strata" <<'EOF'
+#!/bin/sh
+# Strata (packaged): code in /usr/lib/strata, per-user state under $XDG_DATA_HOME.
+: "${STRATA_COMPONENTS_DIR:=/usr/lib/strata/components}"
+: "${STRATA_INSTALL_DIR:=${XDG_DATA_HOME:-$HOME/.local/share}/strata/install}"
+# packaged install: setup.py installs no Python package, no engine and compiles
+# nothing -- it only downloads and prepares the model you chose
+: "${STRATA_CONTROL_INSTALL:=1}"
+export STRATA_COMPONENTS_DIR STRATA_INSTALL_DIR STRATA_CONTROL_INSTALL
+exec /usr/lib/strata/bin/strata "$@"
+EOF
+  chmod 755 "${pkgdir}/usr/bin/strata"
+
+  # ---- 4. licenses and notes --------------------------------------------
+  install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+  install -Dm644 "${startdir}/NOTES.md" "${pkgdir}/usr/share/doc/${pkgname}/NOTES.md"
+}

@@ -12,6 +12,7 @@ This repository contains user-maintained [AUR](https://wiki.archlinux.org/title/
 | `ddnet-infclass-client-self` | DDNet infclass client | [GitHub](https://github.com/infclass/infclass-client) |
 | `linuxqq-self` | New Linux QQ based on Electron | [im.qq.com](https://im.qq.com/linuxqq) |
 | `mindustry-self` | A sandbox tower defense game (build from source) | [GitHub](https://github.com/Anuken/Mindustry) |
+| `strata-self` | Local AI chat, coding and images (Strata CUDA engine + terminal, build from source) | [GitHub](https://github.com/Niko1221/Strata) |
 | `watt-toolkit-bin-self` | 开源跨平台的多功能Steam工具箱 | [steampp.net](https://steampp.net/) |
 | `wechat-bin-self` | 微信 for Linux | [weixin.qq.com](https://weixin.qq.com/) |
 

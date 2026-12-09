@@ -1,0 +1,68 @@
+# Strata (packaged install)
+
+This is a source build of [Strata](https://github.com/Niko1221/Strata): the CUDA
+engine (C++) and the Terminal (`strata launch`). Models are not part of the
+package — `strata launch` downloads the one you pick, after showing its size.
+
+## What is where
+
+| Path | What |
+|---|---|
+| `/usr/bin/strata` | the launcher (sets the paths below, then runs the Terminal) |
+| `/usr/lib/strata/` | the Terminal: `strata.py`, `setup.py`, `strata_control`, `strata_cli`, `serve`, `tools`, `data`, `third_party` |
+| `/usr/lib/strata/components/engine/<version>-linux-x86_64-cuda-cuda13/` | the engine package Control verifies and starts |
+| `~/.local/share/strata/install/` | your run configs (`strata-<model>.json`), logs |
+| the data folder chosen at first start | the models, packs and draft layers |
+
+`~/.local/share` is `$XDG_DATA_HOME`; run configs go to the same folder the
+desktop app uses.
+
+## First start
+
+```sh
+strata launch
+```
+
+Pick a family, a size, a context and the model storage folder. The engine of this
+package is already installed, so nothing is compiled or downloaded for it.
+
+Other useful commands: `strata launch --status`, `strata connect`,
+`strata launch --stop`, `strata doctor`, `strata models list`.
+
+## Graphics card architecture
+
+The engine is compiled for the CUDA architecture(s) in `STRATA_CUDA_ARCHS`
+(default `86`, i.e. RTX 30 / a 3080; it also carries `compute_86` PTX, which a
+newer card can compile at load time). A card of another generation wants its own
+build:
+
+```sh
+STRATA_CUDA_ARCHS="86;89" makepkg -si            # RTX 30 + RTX 40
+STRATA_CUDA_ARCHS="75;86;89;120" makepkg -si     # every supported RTX generation
+```
+
+The CUDA toolkit (`cuda`) must be 13.x: the package records driver `580.65` as
+the oldest one the engine runs on, and links the 13.x runtime libraries.
+
+## Updating
+
+Pacman owns the engine and the Terminal, so an update is a package rebuild:
+
+```sh
+cd <this repository>/strata-self && ./update-available.sh && makepkg -si
+```
+
+`strata update` is the upstream updater (it installs signed engine and Control
+components into the user's own component folder); it is not used here — the
+component folder of this package is under `/usr`, which only pacman writes.
+
+## Notes
+
+- `strata launch` writes only to your home directory. `STRATA_CONTROL_INSTALL=1`
+  is set by the launcher so the installer downloads and prepares a model, and
+  never installs a Python package, an engine, or runs a compiler.
+- The picture reader (`strata-vision`) is built and shipped with the engine;
+  without it a model would answer text only.
+- The packages the Terminal needs are Arch packages (`python-numpy`,
+  `python-pillow`, `python-jinja`, `python-jsonschema`, `python-textual`, ...),
+  not a pip virtualenv.

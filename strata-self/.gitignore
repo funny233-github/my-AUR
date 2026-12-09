@@ -1,0 +1,9 @@
+.PKGINFO
+pkg/
+src/
+Strata/
+*.pkg.tar.*
+*.pkg.tar.xz
+*.pkg.tar.zst
+*.src.tar.gz
+*.log
