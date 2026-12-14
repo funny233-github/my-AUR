@@ -41,7 +41,6 @@ When asked to update an AUR package:
 | `astral-bin-self/` | astral-bin-self | [astral-bin-self/AGENTS.md](astral-bin-self/AGENTS.md) |
 | `cubiomes-viewer-self/` | cubiomes-viewer-self | [cubiomes-viewer-self/AGENTS.md](cubiomes-viewer-self/AGENTS.md) |
 | `ddnet-self/` | ddnet-self | [ddnet-self/AGENTS.md](ddnet-self/AGENTS.md) |
-| `linuxqq-self/` | linuxqq-self | [linuxqq-self/AGENTS.md](linuxqq-self/AGENTS.md) |
 | `mindustry-self/` | mindustry-self | [mindustry-self/AGENTS.md](mindustry-self/AGENTS.md) |
 | `strata-self/` | strata-self | [strata-self/AGENTS.md](strata-self/AGENTS.md) |
 | `watt-toolkit-bin-self/` | watt-toolkit-bin-self | [watt-toolkit-bin-self/AGENTS.md](watt-toolkit-bin-self/AGENTS.md) |
