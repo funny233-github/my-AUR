@@ -65,7 +65,13 @@ changed:
 - `tools/packaging/build_cuda_linux.sh` — the release engine's CMake flags
   (compare with `build()`), including the `SHAPE=q4_lite` run for the Qwen4
   engine (`-DSTRATA_GEOMETRY=q4_lite`, a separate component in
-  `<components>/shapes/q4_lite/engine/`).
+  `<components>/shapes/q4_lite/engine/`) **and** the `engine/src/q4lite` project
+  it builds next (`strata-q4-lite`, the standalone host of a `.strata` tier:
+  `-DQ4LITE_CUDA_ARCH=<archs> -DQ4LITE_VENDORED_ZSTD=ON -DQ4LITE_BW_Q4=ON` on
+  cuda13, packaged with `--include strata-q4-lite`). The component holds both
+  programs; the entrypoint is still `strata` (`shape_engine.EXTRA_PROGRAMS["q4_lite"]`
+  names the second, and `package_engine.py` needs `--include` for any
+  second executable).
 - `terminal/requirements.txt` + the imports under `terminal/serve`,
   `terminal/strata_control`, `terminal/strata_cli` — the Python `depends`.
   A new third-party import means a new `python-*` package; the pinned versions

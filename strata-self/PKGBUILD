@@ -13,7 +13,7 @@
 _name=strata        # install paths: /usr/lib/strata, /usr/bin/strata
 _repo=Strata        # the folder makepkg clones the source into ($srcdir/Strata)
 pkgname=${_name}-self
-pkgver=0.2.29
+pkgver=0.2.30
 pkgrel=1
 pkgdesc="Local AI chat, coding and images on your own computer (CUDA engine and terminal, built from source)"
 arch=('x86_64')
@@ -123,6 +123,29 @@ build() {
       -DSTRATA_BUILD_HY4_FLASH=ON \
       -DSTRATA_GEOMETRY=q4_lite
     cmake --build build-engine-q4lite --target strata -j "$(nproc)"
+
+    # The same component carries a second program: `strata-q4-lite`, the standalone
+    # host of a Qwen4 `.strata` file (the Compact / Balanced / Ultra tiers). It is
+    # its own CMake project (engine/src/q4lite) that the engine's CMake does not
+    # build, so this is a third compile. Upstream's cuda13 release builds it with
+    # -DQ4LITE_BW_Q4=ON (the RTX 50 "Engine B" paths; off at run time unless a
+    # switch asks for them). Without it Control runs the tier on the main route
+    # only and answers "needs a newer engine" for the standalone one
+    # (strata_control/shape_engine.py EXTRA_PROGRAMS).
+    local _plain_archs
+    _plain_archs=$(printf '%s' "${_cuda_archs}" | tr ',;' ';;')
+    msg "Building the Qwen4 .strata host (strata-q4-lite) for ${_plain_archs}"
+    cmake -G Ninja -S engine/src/q4lite -B build-q4lite \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DQ4LITE_CUDA_ARCH="${_plain_archs}" \
+      -DQ4LITE_VENDORED_ZSTD=ON \
+      -DQ4LITE_BW_Q4=ON \
+      -DCMAKE_CXX_FLAGS=-DSTRATA_GGUF_MAIN_DISABLED=1 \
+      -DCMAKE_CUDA_COMPILER="${_cuda}/bin/nvcc" \
+      -DCUDAToolkit_ROOT="${_cuda}" \
+      -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+      -DCMAKE_INSTALL_RPATH=
+    cmake --build build-q4lite --target strata-q4-lite -j "$(nproc)"
   fi
 
   msg "Building the picture reader (strata-vision)"
@@ -243,8 +266,10 @@ package() {
   # ---- 2b. the Qwen4 (q4_lite shape) engine -------------------------------
   # Qwen4-35B-A3B and the other qwen4exp builds run on an engine whose kernels
   # are compiled for the q4_lite shape: its own component ("strata-q4-lite"),
-  # installed beside the normal one, never in place of it. Skipped with
-  # STRATA_Q4LITE=0 (it is a second full engine compile).
+  # installed beside the normal one, never in place of it. That component holds
+  # two programs: `strata` (this q4_lite engine: the Unsloth GGUF builds and the
+  # "main route" of a .strata tier) and `strata-q4-lite` (the standalone host of
+  # a .strata tier). Skipped with STRATA_Q4LITE=0 (two full engine compiles).
   if [[ -f build-engine-q4lite/strata ]]; then
     install -m755 build-engine-q4lite/strata "${_stage}/strata"
     printf '{"version": "%s", "source": "strata-self PKGBUILD", "backend": "cuda", "geometry": "q4_lite", "archs": "%s", "cuda": "%s", "portable": true, "vision_archs": "%s"}\n' \
@@ -252,8 +277,19 @@ package() {
     rm -f "${_stage}/libstrata_kq.so"
     [[ -f build-engine-q4lite/libstrata_kq.so ]] &&
       install -m755 build-engine-q4lite/libstrata_kq.so "${_stage}/"
+
+    # the standalone host is an extra program, not the entrypoint: package_engine.py
+    # takes the entrypoint plus every *.so and needs --include for a second executable
+    local _q4lite_args=()
+    if [[ -f build-q4lite/strata-q4-lite ]]; then
+      install -m755 build-q4lite/strata-q4-lite "${_stage}/strata-q4-lite"
+      _q4lite_args=(--include 'strata-q4-lite')
+    else
+      warning "strata-q4-lite was not built: .strata tiers run on the main route only"
+    fi
+
     python3 tools/packaging/package_engine.py --src "${_stage}" --shape q4_lite \
-      --out "${_dist}/components/shapes/q4_lite/engine" "${_pkg_args[@]}"
+      --out "${_dist}/components/shapes/q4_lite/engine" "${_pkg_args[@]}" "${_q4lite_args[@]}"
   fi
 
   rm -rf "${_stage}"
