@@ -65,13 +65,15 @@ changed:
 - `tools/packaging/build_cuda_linux.sh` — the release engine's CMake flags
   (compare with `build()`), including the `SHAPE=q4_lite` run for the Qwen4
   engine (`-DSTRATA_GEOMETRY=q4_lite`, a separate component in
-  `<components>/shapes/q4_lite/engine/`) **and** the `engine/src/q4lite` project
-  it builds next (`strata-q4-lite`, the standalone host of a `.strata` tier:
-  `-DQ4LITE_CUDA_ARCH=<archs> -DQ4LITE_VENDORED_ZSTD=ON -DQ4LITE_BW_Q4=ON` on
-  cuda13, packaged with `--include strata-q4-lite`). The component holds both
-  programs; the entrypoint is still `strata` (`shape_engine.EXTRA_PROGRAMS["q4_lite"]`
-  names the second, and `package_engine.py` needs `--include` for any
-  second executable).
+  `<components>/shapes/q4_lite/engine/`). Since upstream 0.2.32 (one engine)
+  the CUDA `q4_lite` component carries `strata` alone: every Qwen4 `.strata`
+  tier runs on it (the main route, with the `strata_on_main` / `strata_q4s_tier`
+  / `strata_spec_long_ctx` features `package_engine.py` derives automatically),
+  and the standalone `strata-q4-lite` host (`engine/src/q4lite`) is no longer
+  built or packaged — `package_engine.py` refuses it with `--shape q4_lite`.
+  Also note the BUILD.json `kqp_fix` key (`tools/packaging/kqp_fix.py`): the
+  package writes it when the source carries the KQP fix, so Control can turn
+  its KQP default on.
 - `terminal/requirements.txt` + the imports under `terminal/serve`,
   `terminal/strata_control`, `terminal/strata_cli` — the Python `depends`.
   A new third-party import means a new `python-*` package; the pinned versions
@@ -97,6 +99,7 @@ makepkg -si          # GPU build; a CUDA architecture of 86 by default
 
 | Symptom | Cause / fix |
 |---|---|
+| `qsa_decode_attn.cu:2924:...: error: insufficient contextual information to determine type` (only the q4_lite build) | v0.2.37 upstream bug (#10693, fixed by PR #10740): the `attn_pf_dev()` probe calls `attn_chunk_kernel_pre75<1, 8, false, 16>` but the template is `<KV_MODE, NC_, DPP_, SWAP_XZ, VC_>`, so `16` lands on the bool `SWAP_XZ`. `prepare()` patches it to `<1, 8, false, false, 16>`; drop the patch once upstream includes the fix and `pkgver` is bumped. |
 | `nvcc fatal : unsupported GNU version` | Arch's gcc is newer than CUDA supports. `build()` already passes `-allow-unsupported-compiler`; if the *compilation* then fails, ask the user to report the error — do not paper over it. (Observed working: CUDA 13.5.37 + gcc 16.2.1, engine and `strata-vision` both built.) |
 | engine configure fails on `CMAKE_CUDA_ARCHITECTURES` being below 75 | the kernels need Ampere+ (or `STRATA_EXPERIMENTAL_SM60` with CUDA 12); `_cuda_archs` must be `75` or higher. |
 | `package_engine.py` refuses: "…needs libX.so, which is neither bundled nor an OS / GPU driver library" | the engine started linking a library that Arch does not ship by default. Add `--allow-lib <soname>` **and** the matching `depends` (`numactl`, `gcc-libs`, …). |
@@ -106,7 +109,7 @@ makepkg -si          # GPU build; a CUDA architecture of 86 by default
 | `strata: no usable Python found` | `/usr/bin/strata` pins `STRATA_PYTHON=/usr/bin/python3`; if it is overridden, the launcher takes the first `python3` on `PATH`. |
 | `The screens need a Python package this install does not have yet (rich)` (then plain-text questions) | the CLI is running on another Python (observed: mise's `~/.local/share/mise/installs/python/latest/bin/python3`), not on the one that has `python-rich`/`python-textual`. Check `strata --version` — the interpreter path is printed there. `/usr/bin/strata` pins `STRATA_PYTHON`, so this only happens with an overwritten environment; a user can run `STRATA_PYTHON=/usr/bin/python3 strata launch`. |
 | at start: "No engine for this PC was found" | `STRATA_COMPONENTS_DIR` is set by `/usr/bin/strata`. Check with `strata components engines`; the manifest's `archs` must cover the card (`sm_86` for a 3080). |
-| a Qwen4 model's plan says "The engine for your graphics card is downloaded first" | Qwen4-35B-A3B and the other `qwen4exp` builds run on the `q4_lite` shape engine (`strata-q4-lite`, in `<components>/shapes/q4_lite/engine/`), not on the normal engine. `build()` compiles it too; if the package was made with `STRATA_Q4LITE=0`, the components folder under `/usr` cannot receive the download — run with `STRATA_COMPONENTS_DIR=$HOME/.local/share/strata/components` or rebuild without the opt-out. |
+| a Qwen4 model's plan says "The engine for your graphics card is downloaded first" | Qwen4-35B-A3B and the other `qwen4exp` builds run on the `q4_lite` shape engine (`strata-q4-lite`, in `<components>/shapes/q4_lite/engine/`, holding `strata` alone since 0.2.32), not on the normal engine. `build()` compiles it too; if the package was made with `STRATA_Q4LITE=0`, the components folder under `/usr` cannot receive the download — run with `STRATA_COMPONENTS_DIR=$HOME/.local/share/strata/components` or rebuild without the opt-out. |
 | at start: engine integrity failure | the manifest hashes files under `/usr/lib/strata/components/engine/…`; a partially written install (or a modified file) is refused. Reinstall the package. |
 
 ## Do not

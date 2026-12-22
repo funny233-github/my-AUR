@@ -11,7 +11,7 @@ package — `strata launch` downloads the one you pick, after showing its size.
 | `/usr/bin/strata` | the launcher (sets the paths below, then runs the Terminal) |
 | `/usr/lib/strata/` | the Terminal: `strata.py`, `setup.py`, `strata_control`, `strata_cli`, `serve`, `tools`, `data`, `third_party` |
 | `/usr/lib/strata/components/engine/<version>-linux-x86_64-cuda-cuda13/` | the engine package Control verifies and starts |
-| `/usr/lib/strata/components/shapes/q4_lite/engine/…` | the same engine built for the Qwen4 `q4_lite` shape (`strata-q4-lite`): Qwen4-35B-A3B and the other `qwen4exp` builds need it, normal models do not. It holds two programs: `strata` (the q4_lite engine; the Unsloth GGUF builds, and the "main route" of a `.strata` tier) and `strata-q4-lite` (the standalone host of a `.strata` tier) |
+| `/usr/lib/strata/components/shapes/q4_lite/engine/…` | the same engine built for the Qwen4 `q4_lite` shape (`strata-q4-lite`): Qwen4-35B-A3B and the other `qwen4exp` builds need it, normal models do not. Since upstream 0.2.32 (one engine) it holds `strata` alone; every Qwen4 `.strata` tier runs on it (the main route), and there is no separate `strata-q4-lite` host any more |
 | `~/.local/share/strata/install/` | your run configs (`strata-<model>.json`), logs |
 | the data folder chosen at first start | the models, packs and draft layers |
 
@@ -59,8 +59,8 @@ component folder of this package is under `/usr`, which only pacman writes.
 
 ## Notes
 
-- The package carries **two** engines: the normal one (`flash_next`) and the Qwen4 one (`q4_lite`). Both are built here; `STRATA_Q4LITE=0 makepkg -si` skips the second one (it is two more full engine compiles: the q4_lite engine and the `strata-q4-lite` host) for a leaner package.
-- Qwen4-35B-A3B and the other `qwen4exp` builds need the `q4_lite` engine: without it `strata launch` says the engine for your graphics card would be downloaded first. A Qwen4 `.strata` tier (Compact / Balanced / Ultra) runs on the standalone `strata-q4-lite` or, where the tier does not fit the card, on the q4_lite engine's "main route" (`STRATA_QWEN4_ON_MAIN`); the component carries both programs so either route works.
+- The package carries **two** engines: the normal one (`flash_next`) and the Qwen4 one (`q4_lite`). Both are built here; `STRATA_Q4LITE=0 makepkg -si` skips the second one (it is one more full engine compile: the q4_lite engine) for a leaner package.
+- Qwen4-35B-A3B and the other `qwen4exp` builds need the `q4_lite` engine: without it `strata launch` says the engine for your graphics card would be downloaded first. A Qwen4 `.strata` tier (Compact / Balanced / Ultra) also runs on it (the "main route", the only route since upstream 0.2.32's one-engine decision).
 
 - `strata launch` writes only to your home directory. `STRATA_CONTROL_INSTALL=1`
   is set by the launcher so the installer downloads and prepares a model, and
