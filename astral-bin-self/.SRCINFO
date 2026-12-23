@@ -1,0 +1,19 @@
+pkgbase = astral-bin-self
+	pkgdesc = P2P VPN networking tool based on EasyTier, with Flutter GUI (multi-instance general edition)
+	pkgver = 1.0.12
+	pkgrel = 1
+	url = https://astral.fan
+	arch = x86_64
+	license = LicenseRef-PolyForm-Noncommercial-1.0.0
+	depends = gtk3
+	depends = libayatana-appindicator
+	options = !strip
+	source = https://github.com/AstralNext/Astral/releases/download/v1.0.12/astral-1.0.12-linux-x64.tar.gz
+	source = com.astralnext.astral.desktop
+	sha256sums = 9ec3c0668bdd05cbd443fb88ffb7b3e85e316ea640e0e4beb5db0b246b1f08dc
+	sha256sums = f06f7f9d311cefeb9b5cb14ed8fe8ae5efde1e72bbc6a2020a3dcb71a8b3601e
+
+pkgname = astral-bin-self
+	depends = gtk3
+	depends = libayatana-appindicator
+	options = !strip

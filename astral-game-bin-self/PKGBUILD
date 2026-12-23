@@ -1,0 +1,52 @@
+# Maintainer: funny_233
+#
+# Astral Game — cross-platform game multiplayer client (virtual LAN rooms).
+# Upstream: https://github.com/AstralNext/AstralGame
+# Upstream also ships a prebuilt astral-game-bin pkg.tar.zst per release; this
+# package follows its layout (setcap + ld.so.conf.d + desktop/app-id naming).
+#
+# NOTE: upstream only ships a linux-x64 tarball, so this package is x86_64-only.
+
+pkgname=astral-game-bin-self
+pkgver=1.8.3
+pkgrel=1
+pkgdesc="Cross-platform game multiplayer tool: play together over a virtual LAN (EasyTier P2P)"
+arch=('x86_64')
+url="https://astral.fan"
+license=('GPL-3.0-only')
+depends=('gtk3' 'libayatana-appindicator' 'libcap')
+optdepends=('polkit: one-click grant of CAP_NET_ADMIN via pkexec when the binary lacks network capabilities')
+options=('!strip')
+install=astral-game-bin-self.install
+
+_appid=fan.astral.next.game
+
+source=("https://github.com/AstralNext/AstralGame/releases/download/v${pkgver}/astral-game-${pkgver}-linux-x64.tar.gz"
+  "${_appid}.desktop")
+sha256sums=('b902c59378c72d3007c26daca71c883926b7a6cf9616b65b4ca730b09da0c360'
+  '2ba97acad6e26e04f8f7de347026d0b3b5483f13ce280525e8ffd0e0a94ca239')
+
+package() {
+  # Tarball is flat: astral_game, data/, lib/ at the root.
+  mkdir -p "${pkgdir}/opt/astral-game"
+  bsdtar -xf "${srcdir}/astral-game-${pkgver}-linux-x64.tar.gz" -C "${pkgdir}/opt/astral-game"
+
+  chmod 755 "${pkgdir}/opt/astral-game/astral_game"
+
+  mkdir -p "${pkgdir}/usr/bin"
+  ln -s "/opt/astral-game/astral_game" "${pkgdir}/usr/bin/astral-game"
+
+  install -Dm644 "${srcdir}/${_appid}.desktop" \
+    "${pkgdir}/usr/share/applications/${_appid}.desktop"
+
+  # The 512x512 icon ships inside the tarball; install it under hicolor.
+  install -Dm644 "${pkgdir}/opt/astral-game/data/flutter_assets/assets/logo.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/${_appid}.png"
+
+  # The install script grants file capabilities to astral_game. With file caps
+  # the kernel runs it in secure-execution mode, where glibc ignores
+  # DT_RUNPATH ($ORIGIN/lib) — so the bundled lib dir must be in ld.so.cache.
+  mkdir -p "${pkgdir}/etc/ld.so.conf.d"
+  printf '%s\n' '/opt/astral-game/lib' > "${pkgdir}/etc/ld.so.conf.d/astral-game.conf"
+  chmod 644 "${pkgdir}/etc/ld.so.conf.d/astral-game.conf"
+}

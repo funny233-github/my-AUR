@@ -1,0 +1,36 @@
+# pacman does not preserve security.capability xattrs on package files, so the
+# capability must be re-applied after every install/upgrade:
+# without CAP_NET_ADMIN the app cannot create the tun device (symptom:
+# "connected but never gets a virtual IP").
+_post_setcap() {
+  ldconfig 2>/dev/null || true
+
+  if ! command -v setcap >/dev/null 2>&1; then
+    echo '>>> setcap not found (libcap missing): the app will prompt for network authorization on first launch.' >&2
+    return 0
+  fi
+
+  if ! setcap cap_net_admin,cap_net_raw+ep /opt/astral-game/astral_game; then
+    echo '>>> setcap failed: the app will prompt for network authorization on first launch.' >&2
+  fi
+}
+
+post_install() {
+  # Register the astralgame:// URL handler (the .desktop declares the MimeType).
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+  fi
+  _post_setcap
+}
+
+post_upgrade() {
+  if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+  fi
+  _post_setcap
+}
+
+post_remove() {
+  # Refresh ld.so.cache after /etc/ld.so.conf.d/astral-game.conf is removed.
+  ldconfig 2>/dev/null || true
+}

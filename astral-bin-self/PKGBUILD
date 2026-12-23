@@ -1,33 +1,43 @@
 # Maintainer: funny_233
+#
+# Astral 通用版 (general edition, multi-instance) — prebuilt Flutter/EasyTier client.
+# Upstream: https://github.com/AstralNext/Astral
+# (The old repo ldoubil/astral v2.9.x is archived history; versions reset to 1.0.x.)
+#
+# NOTE: upstream only ships a linux-x64 tarball, so this package is x86_64-only.
 
 pkgname=astral-bin-self
-pkgver=2.9.60
+pkgver=1.0.12
 pkgrel=1
-pkgdesc="P2P VPN networking tool based on EasyTier, with Flutter GUI"
-arch=('x86_64' 'aarch64')
+pkgdesc="P2P VPN networking tool based on EasyTier, with Flutter GUI (multi-instance general edition)"
+arch=('x86_64')
 url="https://astral.fan"
 license=('LicenseRef-PolyForm-Noncommercial-1.0.0')
-depends=('polkit' 'libayatana-appindicator')
+depends=('gtk3' 'libayatana-appindicator')
 options=('!strip')
 
-source_x86_64=("https://github.com/ldoubil/astral/releases/download/v${pkgver}/astral-linux-x64.tar.gz")
-source_aarch64=("https://github.com/ldoubil/astral/releases/download/v${pkgver}/astral-linux-arm64.tar.gz")
-source=("https://github.com/ldoubil/astral/raw/refs/heads/main/assets/icon.ico"
-  "${pkgname%-self}.desktop")
-sha256sums_x86_64=('427e7e7fd44ca354cc6e883e05f9d28236751fd9b4a779c13b06134d5ab1107b')
-sha256sums_aarch64=('812d56e6ac759d95f1fb46b2d00d42e2af017ce89a8ccd5b10dc5740d11aee6f')
-sha256sums=('d0e0314aa2aafc676ad7d3ddab38b173ed70cede661840d82756aaf85d3f36ca'
-  'b3d143e0c87fc904549f8d2a80a6811c8a3197628293fca2bc88251a3e2ac479')
+_appid=com.astralnext.astral
+
+source=("https://github.com/AstralNext/Astral/releases/download/v${pkgver}/astral-${pkgver}-linux-x64.tar.gz"
+  "${_appid}.desktop")
+sha256sums=('9ec3c0668bdd05cbd443fb88ffb7b3e85e316ea640e0e4beb5db0b246b1f08dc'
+  'f06f7f9d311cefeb9b5cb14ed8fe8ae5efde1e72bbc6a2020a3dcb71a8b3601e')
 
 package() {
-  local _appname="${pkgname%-self}"
+  # Tarball is flat: astral, astral-core, data/, lib/ at the root.
+  mkdir -p "${pkgdir}/opt/astral"
+  bsdtar -xf "${srcdir}/astral-${pkgver}-linux-x64.tar.gz" -C "${pkgdir}/opt/astral"
 
-  mkdir -p "${pkgdir}/opt/${_appname}"
-  bsdtar -xf "${srcdir}/astral-linux-"*.tar.gz -C "${pkgdir}/opt/${_appname}"
+  # Keep exec bits regardless of what the tarball stored.
+  chmod 755 "${pkgdir}/opt/astral/astral" "${pkgdir}/opt/astral/astral-core"
 
   mkdir -p "${pkgdir}/usr/bin"
-  ln -s "/opt/${_appname}/astral" "${pkgdir}/usr/bin/astral"
+  ln -s "/opt/astral/astral" "${pkgdir}/usr/bin/astral"
 
-  install -Dm644 "${srcdir}/icon.ico" "${pkgdir}/usr/share/pixmaps/Astral.png"
-  install -Dm644 "${srcdir}/${_appname}.desktop" "${pkgdir}/usr/share/applications/${_appname}.desktop"
+  install -Dm644 "${srcdir}/${_appid}.desktop" \
+    "${pkgdir}/usr/share/applications/${_appid}.desktop"
+
+  # The 512x512 icon ships inside the tarball; install it under hicolor.
+  install -Dm644 "${pkgdir}/opt/astral/data/flutter_assets/assets/logo.png" \
+    "${pkgdir}/usr/share/icons/hicolor/512x512/apps/${_appid}.png"
 }

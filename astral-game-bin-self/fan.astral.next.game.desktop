@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Astral Game
+Comment=Virtual LAN client for game multiplayer
+Comment[zh_CN]=面向联机游戏的虚拟局域网客户端
+# %u passes astralgame:// invite links to the client when opened via xdg-open.
+Exec=astral-game %u
+Icon=fan.astral.next.game
+Terminal=false
+Categories=Game;
+# Keep the file name in sync with the GTK application id (linux/CMakeLists.txt
+# APPLICATION_ID): on Wayland the compositor looks up the .desktop by app_id
+# for icon and taskbar grouping.
+StartupWMClass=fan.astral.next.game
+Keywords=lan;game;virtual;virtual-network;联机;虚拟局域网;
+MimeType=x-scheme-handler/astralgame;
