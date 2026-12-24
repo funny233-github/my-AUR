@@ -6,13 +6,20 @@ This guide tells an AI coding agent how to update the `llama.cpp-cuda` AUR packa
 
 > ## ⚠️ Environment & network — read before starting
 >
-> **You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-> installed**, so:
-> - Fetch sources with `curl`/`axel` and compute checksums by hand
->   (`sha256sum`/`sha512sum`). Do **not** use `makepkg -o` to download.
-> - Edit `PKGBUILD` and `.SRCINFO` manually.
-> - Ask the user to run `makepkg` / `makepkg -si` on their Arch machine to
->   verify. **Never run `makepkg` yourself.**
+> **Step 0: detect the actual system before doing any work.** Never assume which
+> environment you are in. Run `cat /etc/os-release` and `command -v makepkg`:
+>
+> - `ID=alpine` (and/or `makepkg` not found) → **Alpine VM**: fetch sources with
+>   `curl`/`axel` and compute checksums by hand (`sha256sum`/`sha512sum`); do
+>   **not** use `makepkg -o` to download. Edit `PKGBUILD` and `.SRCINFO`
+>   manually. Ask the user to run `makepkg` on their Arch machine to verify.
+>   **Never run `makepkg` yourself.**
+> - `ID=arch` / `ID_LIKE=arch` with `makepkg` available → **Arch / Omarchy**:
+>   you may use `makepkg -o` to download and `makepkg --printsrcinfo` to refresh
+>   `.SRCINFO`, and verify builds with `makepkg` — but **ask the user before
+>   `makepkg -si`** (it installs the package on their machine).
+> - If the result is ambiguous, ask the user which machine you are on before
+>   proceeding.
 >
 > **GitHub (and sometimes the AUR) may be unreachable** — the user is in
 > mainland China. If a download, clone, or API call times out, 502s, or 403s:
@@ -30,10 +37,10 @@ This guide tells an AI coding agent how to update the `llama.cpp-cuda` AUR packa
        | jq -r '[.[] | select(.prerelease == true)][0].tag_name // empty' 2>/dev/null
    ```
    The output will look like `b10680` (prefixed with `b`). Use this as `pkgver`.
-3. Compare it against the current `pkgver` in `PKGBUILD`.
-4. If the version has **not** changed, stop and tell the user:
+2. Compare it against the current `pkgver` in `PKGBUILD`.
+3. If the version has **not** changed, stop and tell the user:
    *"llama.cpp-cuda is already at the latest version `<VERSION>`."*
-5. If the version **has** changed, proceed.
+4. If the version **has** changed, proceed.
 
 > **Important**: If the API call fails, **stop** and tell the user.
 
@@ -53,7 +60,8 @@ This guide tells an AI coding agent how to update the `llama.cpp-cuda` AUR packa
 
 ## 3. Download the source
 
-You cannot run `makepkg` in this Alpine VM. Download the tarball directly:
+Download the tarball directly (required in an Alpine VM; on Arch/Omarchy
+`makepkg -o` is an alternative):
 
 ```bash
 curl -fL "https://github.com/ggml-org/llama.cpp/archive/refs/tags/${pkgver}.tar.gz" \
@@ -78,8 +86,9 @@ Update `sha256sums` array with the real hashes. Also update `.SRCINFO`.
 
 ## 5. Build and verify
 
-Ask the user to run `makepkg -si` on their Arch machine to verify. **Never run
-`makepkg` yourself.**
+Verify the build: in an Alpine VM, ask the user to run `makepkg -si` on their
+Arch machine (**never run `makepkg` yourself**); on Arch/Omarchy you may run
+`makepkg` yourself (e.g. `makepkg -cf`), but ask the user before `makepkg -si`.
 
 ---
 

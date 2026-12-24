@@ -17,13 +17,20 @@ is released.
 
 > ## ⚠️ Environment & network — read before starting
 >
-> **You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-> installed**, so:
-> - Fetch sources with `curl`/`axel` and compute checksums by hand
->   (`sha256sum`/`sha512sum`). Do **not** use `makepkg -o` to download.
-> - Edit `PKGBUILD` and `.SRCINFO` manually.
-> - Ask the user to run `makepkg` / `makepkg -si` on their Arch machine to
->   verify. **Never run `makepkg` yourself.**
+> **Step 0: detect the actual system before doing any work.** Never assume which
+> environment you are in. Run `cat /etc/os-release` and `command -v makepkg`:
+>
+> - `ID=alpine` (and/or `makepkg` not found) → **Alpine VM**: fetch sources with
+>   `curl`/`axel` and compute checksums by hand (`sha256sum`/`sha512sum`); do
+>   **not** use `makepkg -o` to download. Edit `PKGBUILD` and `.SRCINFO`
+>   manually. Ask the user to run `makepkg` on their Arch machine to verify.
+>   **Never run `makepkg` yourself.**
+> - `ID=arch` / `ID_LIKE=arch` with `makepkg` available → **Arch / Omarchy**:
+>   you may use `makepkg -o` to download and `makepkg --printsrcinfo` to refresh
+>   `.SRCINFO`, and verify builds with `makepkg` — but **ask the user before
+>   `makepkg -si`** (it installs the package on their machine).
+> - If the result is ambiguous, ask the user which machine you are on before
+>   proceeding.
 >
 > **GitHub (and sometimes the AUR) may be unreachable** — the user is in
 > mainland China. If a download, clone, or API call times out, 502s, or 403s:
@@ -62,8 +69,8 @@ Note: upstream ships **linux-x64 only** — `arch=('x86_64')`, no aarch64 source
 
 ## 3. Download and compute checksums
 
-You cannot run `makepkg` in this Alpine VM. Download the asset directly and
-compute its checksum by hand:
+Download the asset directly and compute its checksum by hand (required in an
+Alpine VM; on Arch/Omarchy `makepkg -o` is an alternative):
 
 ```bash
 curl -fL "https://github.com/AstralNext/AstralGame/releases/download/v${pkgver}/astral-game-${pkgver}-linux-x64.tar.gz" -o "astral-game-${pkgver}-linux-x64.tar.gz"
@@ -85,8 +92,9 @@ Verify the tarball layout still matches what `package()` expects (flat layout:
 
 ## 4. Build
 
-Ask the user to run `makepkg -s` on their Arch machine to verify. **Never run
-`makepkg` yourself.**
+Verify with `makepkg -s`: in an Alpine VM, ask the user to run it on their Arch
+machine (**never run `makepkg` yourself**); on Arch/Omarchy you may run it
+yourself, but ask the user before `makepkg -si`.
 
 ---
 

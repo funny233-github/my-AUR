@@ -7,13 +7,20 @@ package when a new version of DDNet is released.
 
 > ## ⚠️ Environment & network — read before starting
 >
-> **You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-> installed**, so:
-> - Fetch the tarball with `curl`/`axel` and compute `sha256sum` by hand — do
->   **not** use `makepkg -o` to download.
-> - Edit `PKGBUILD` manually.
-> - Ask the user to run `makepkg -f` on their Arch machine to verify; **never
->   run `makepkg` yourself.**
+> **Step 0: detect the actual system before doing any work.** Never assume which
+> environment you are in. Run `cat /etc/os-release` and `command -v makepkg`:
+>
+> - `ID=alpine` (and/or `makepkg` not found) → **Alpine VM**: fetch the tarball
+>   with `curl`/`axel` and compute `sha256sum` by hand — do **not** use
+>   `makepkg -o` to download. Edit `PKGBUILD` manually. Ask the user to run
+>   `makepkg -f` on their Arch machine to verify; **never run `makepkg`
+>   yourself.**
+> - `ID=arch` / `ID_LIKE=arch` with `makepkg` available → **Arch / Omarchy**:
+>   you may use `makepkg -o` to download and verify builds with `makepkg` — but
+>   **ask the user before `makepkg -si`** (it installs the package on their
+>   machine).
+> - If the result is ambiguous, ask the user which machine you are on before
+>   proceeding.
 >
 > **ddnet.org may be unreachable** — the user is in mainland China. If a
 > download times out, 502s, or 403s, do **not** guess a version or fabricate a
@@ -80,20 +87,18 @@ package when a new version of DDNet is released.
 
 ---
 
-## 5. Verify (user runs makepkg)
+## 5. Verify
 
-You cannot run `makepkg` in this Alpine VM. Instead:
+In an Alpine VM you cannot run `makepkg`; on Arch/Omarchy you may run it
+yourself, but ask the user before `makepkg -si`. Verify the build:
 
 1. Confirm the `PKGBUILD` is correct: new `pkgver`, updated `sha256sums`
    (first entry), with `'SKIP'` for `DDNet.desktop` / the png untouched.
 2. Ask the user to run `makepkg -f` on their Arch machine.
 3. If it **succeeds**, have the user remove the built
-   `ddnet-self-<NEW_PKGVER>-1-x86_64.pkg.tar.zst`, then commit (only after the
-   user confirms the build succeeded):
-   ```bash
-   git add PKGBUILD
-   git commit -m "update to <NEW_PKGVER>"
-   ```
+   `ddnet-self-<NEW_PKGVER>-1-x86_64.pkg.tar.zst`. **Do not commit on your own**
+   — the root `AGENTS.md` forbids committing unless the user explicitly asks;
+   if they do, commit `PKGBUILD` (e.g. `git commit -m "update to <NEW_PKGVER>"`).
 4. If it **fails**, stop, show the user the full error, and ask how to proceed.
    Do **not** commit anything on failure.
 

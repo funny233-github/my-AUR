@@ -5,15 +5,36 @@ This repository contains multiple AUR packages. Each subdirectory has its own
 
 ## Environment & network — read before starting
 
-**You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-installed**, and a real build needs Arch-specific tooling, so:
+**Step 0: detect the actual system before doing any work.** Never assume which
+environment you are in. Run:
+
+```sh
+cat /etc/os-release
+command -v makepkg
+```
+
+- `ID=alpine` (and/or `makepkg` not found) → you are in an **Alpine VM**.
+- `ID=arch` / `ID_LIKE=arch` with `makepkg` available → you are on **Arch /
+  Omarchy** (the user's real machine).
+- If the result is ambiguous, or you cannot run the commands, ask the user which
+  machine you are on before proceeding.
+
+**Alpine VM rules** (no Arch tooling available):
 
 - Fetch sources with `curl`/`axel` and compute checksums by hand
   (`sha256sum`/`sha512sum`). Do **not** rely on `makepkg -o` to download.
 - Edit `PKGBUILD` and `.SRCINFO` manually (regenerate `.SRCINFO` by hand, or ask
   the user to run `makepkg --printsrcinfo` on their Arch machine).
 - Ask the user to run `makepkg` / `makepkg -si` on their Arch machine to verify
-  the build. **Never run `makepkg` yourself.**
+  the build. **Never run `makepkg` yourself** — it is not installed anyway.
+
+**Arch / Omarchy rules** (real Arch machine, `makepkg` available):
+
+- You may use `makepkg` to download sources (`makepkg -o`) and regenerate
+  `.SRCINFO` (`makepkg --printsrcinfo`).
+- You may verify the build by running `makepkg` (e.g. `makepkg -cf`), but
+  **ask the user before running `makepkg -si`**, since that installs the package
+  on their machine.
 
 **GitHub (and sometimes the AUR) may be unreachable** — the user is in mainland
 China. If a download, clone, or API call times out, returns 502/403, or otherwise
@@ -26,12 +47,14 @@ work as a fallback, but if it also fails, delegate to the user.
 
 When asked to update an AUR package:
 
-1. **Identify the package** — determine which subdirectory to update.
-2. **Read its AGENTS.md** — each subfolder contains a step-by-step guide for
+1. **Check the environment** — detect whether you are on Arch/Omarchy or an
+   Alpine VM, per "Environment & network" above, and apply the matching rules.
+2. **Identify the package** — determine which subdirectory to update.
+3. **Read its AGENTS.md** — each subfolder contains a step-by-step guide for
    that package's update process.
-3. **Follow the guide** — execute the steps exactly as described. Do not skip
+4. **Follow the guide** — execute the steps exactly as described. Do not skip
    steps, guess version numbers, or make assumptions.
-4. **On failure** — stop and report to the user. Do not take corrective action
+5. **On failure** — stop and report to the user. Do not take corrective action
    unless the guide explicitly allows it.
 
 ## Packages
@@ -42,8 +65,10 @@ When asked to update an AUR package:
 | `astral-game-bin-self/` | astral-game-bin-self (Astral Game, AstralNext/AstralGame) | [astral-game-bin-self/AGENTS.md](astral-game-bin-self/AGENTS.md) |
 | `cubiomes-viewer-self/` | cubiomes-viewer-self | [cubiomes-viewer-self/AGENTS.md](cubiomes-viewer-self/AGENTS.md) |
 | `ddnet-self/` | ddnet-self | [ddnet-self/AGENTS.md](ddnet-self/AGENTS.md) |
+| `llama.cpp-cuda-self/` | llama.cpp-cuda-self (llama.cpp CUDA build, from source) | [llama.cpp-cuda-self/AGENTS.md](llama.cpp-cuda-self/AGENTS.md) |
 | `mindustry-self/` | mindustry-self | [mindustry-self/AGENTS.md](mindustry-self/AGENTS.md) |
 | `strata-self/` | strata-self | [strata-self/AGENTS.md](strata-self/AGENTS.md) |
+| `terminal-browser-bin-self/` | terminal-browser-bin-self (Terminal Browser) | [terminal-browser-bin-self/AGENTS.md](terminal-browser-bin-self/AGENTS.md) |
 | `watt-toolkit-bin-self/` | watt-toolkit-bin-self | [watt-toolkit-bin-self/AGENTS.md](watt-toolkit-bin-self/AGENTS.md) |
 | `wechat-bin-self/` | wechat-bin-self | [wechat-bin-self/AGENTS.md](wechat-bin-self/AGENTS.md) |
 

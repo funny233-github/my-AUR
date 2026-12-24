@@ -9,13 +9,20 @@ released.
 
 > ## ⚠️ Environment & network — read before starting
 >
-> **You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-> installed**, so:
-> - Fetch sources with `curl`/`axel` and compute checksums by hand
->   (`sha256sum`/`sha512sum`). Do **not** use `makepkg -o` to download.
-> - Edit `PKGBUILD` and `.SRCINFO` manually.
-> - Ask the user to run `makepkg` / `makepkg -si` on their Arch machine to
->   verify. **Never run `makepkg` yourself.**
+> **Step 0: detect the actual system before doing any work.** Never assume which
+> environment you are in. Run `cat /etc/os-release` and `command -v makepkg`:
+>
+> - `ID=alpine` (and/or `makepkg` not found) → **Alpine VM**: fetch sources with
+>   `curl`/`axel` and compute checksums by hand (`sha256sum`/`sha512sum`); do
+>   **not** use `makepkg -o` to download. Edit `PKGBUILD` and `.SRCINFO`
+>   manually. Ask the user to run `makepkg` on their Arch machine to verify.
+>   **Never run `makepkg` yourself.**
+> - `ID=arch` / `ID_LIKE=arch` with `makepkg` available → **Arch / Omarchy**:
+>   you may use `makepkg -o` to download and `makepkg --printsrcinfo` to refresh
+>   `.SRCINFO`, and verify builds with `makepkg` — but **ask the user before
+>   `makepkg -si`** (it installs the package on their machine).
+> - If the result is ambiguous, ask the user which machine you are on before
+>   proceeding.
 >
 > **GitHub (and sometimes the AUR) may be unreachable** — the user is in
 > mainland China. If a download, clone, or API call times out, 502s, or 403s:
@@ -55,7 +62,8 @@ released.
 
 ## 3. Download the source
 
-You cannot run `makepkg` in this Alpine VM. Download the `.tgz` directly:
+Download the `.tgz` directly (required in an Alpine VM; on Arch/Omarchy
+`makepkg -o` is an alternative):
 
 ```bash
 curl -fL "https://github.com/BeyondDimension/SteamTools/releases/download/${_tag}/Steam++_v${_tag}_linux_x64.tgz" -o "Steam++_<NEW_VERSION>_x86_64.tar.gz"
@@ -80,16 +88,17 @@ Update `sha256sums_x86_64` with the real hash. Also update the other
 
 ## 5. Build and verify
 
-Ask the user to run `makepkg -si` on their Arch machine to verify. **Never run
-`makepkg` yourself.**
+Verify the build: in an Alpine VM, ask the user to run `makepkg -si` on their
+Arch machine (**never run `makepkg` yourself**); on Arch/Omarchy you may run
+`makepkg` yourself (e.g. `makepkg -cf`), but ask the user before `makepkg -si`.
 
 ---
 
 ## 6. Update .SRCINFO (if present)
 
-```bash
-makepkg --printsrcinfo > .SRCINFO
-```
+Regenerate it by hand, or use `makepkg --printsrcinfo > .SRCINFO`: in an Alpine
+VM ask the user to run that on their Arch machine; on Arch/Omarchy you may run
+it yourself.
 
 ---
 

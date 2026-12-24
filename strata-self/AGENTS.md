@@ -8,15 +8,23 @@ is deliberately **not** packaged.
 
 > ## ⚠️ Environment & network — read before starting
 >
-> **You run in an Alpine Linux VM, not Arch Linux.** `makepkg` is **not
-> installed**, and this package needs a CUDA toolkit + GPU, so:
-> - Do **not** try to build here. `cuda`/`nvcc` are not present, and the engine
->   build needs both.
-> - Verify what you can with the source tree (`git clone`, reading
->   `engine/CMakeLists.txt`, `terminal/`, `tools/packaging/`) and by hand-editing
->   `PKGBUILD` / `.SRCINFO`.
-> - Ask the user to run `makepkg -si` on their Arch machine. **Never run
->   `makepkg` yourself.**
+> **Step 0: detect the actual system before doing any work.** Never assume which
+> environment you are in. Run `cat /etc/os-release` and `command -v makepkg`:
+>
+> - `ID=alpine` (and/or `makepkg` not found) → **Alpine VM**: this package also
+>   needs a CUDA toolkit + GPU, and `cuda`/`nvcc` are not present, so do
+>   **not** try to build here. Verify what you can with the source tree
+>   (`git clone`, reading `engine/CMakeLists.txt`, `terminal/`,
+>   `tools/packaging/`) and by hand-editing `PKGBUILD` / `.SRCINFO`. Ask the
+>   user to run `makepkg -si` on their Arch machine. **Never run `makepkg`
+>   yourself.**
+> - `ID=arch` / `ID_LIKE=arch` with `makepkg` available → **Arch / Omarchy**:
+>   you may use `makepkg -o` to download and `makepkg --printsrcinfo` to refresh
+>   `.SRCINFO`; building still needs a CUDA toolkit + GPU (`nvcc`), so if those
+>   are missing, fall back to the Alpine-VM flow. Ask the user before
+>   `makepkg -si`.
+> - If the result is ambiguous, ask the user which machine you are on before
+>   proceeding.
 >
 > **GitHub may be unreachable** — the user is in mainland China. If a clone or
 > API call times out, 502s, or 403s: do **not** guess a version. Report the exact
