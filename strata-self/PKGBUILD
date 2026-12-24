@@ -13,7 +13,7 @@
 _name=strata        # install paths: /usr/lib/strata, /usr/bin/strata
 _repo=Strata        # the folder makepkg clones the source into ($srcdir/Strata)
 pkgname=${_name}-self
-pkgver=0.2.37
+pkgver=0.2.41
 pkgrel=1
 pkgdesc="Local AI chat, coding and images on your own computer (CUDA engine and terminal, built from source)"
 arch=('x86_64')
@@ -62,17 +62,6 @@ _cuda_archs="${STRATA_CUDA_ARCHS:-86}"
 
 source=("git+${url}.git#tag=v${pkgver}")
 sha256sums=('SKIP')
-
-prepare() {
-  cd "${_repo}"
-  # v0.2.37 upstream bug (#10693 / PR #10740): the attn_pf_dev() probe is
-  # missing the SWAP_XZ template argument, passing 16 (VC_) to the bool
-  # parameter. It fails the q4_lite CUDA build in nvcc's host pass with
-  # "insufficient contextual information to determine type". One-line fix:
-  # the launch site already uses <1, 8, false, false, 16>.
-  sed -i 's/attn_chunk_kernel_pre75<1, 8, false, 16>/attn_chunk_kernel_pre75<1, 8, false, false, 16>/' \
-    engine/src/kernels/cuda/qsa_decode_attn.cu
-}
 
 build() {
   cd "${_repo}"
